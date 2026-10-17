@@ -192,11 +192,11 @@ final class DualRecorder {
             track.writer.finishWriting { group.leave() }
         }
 
-        let tracks = tracks
+        let allTracks = tracks
         group.notify(queue: .main) {
-            let written = tracks.filter { $0.writer.status == .completed }.map(\.url)
+            let written = allTracks.filter { $0.writer.status == .completed }.map(\.url)
             if written.isEmpty {
-                let error = tracks.compactMap { $0.writer.error }.first ?? RecorderError.writeFailed
+                let error = allTracks.compactMap { $0.writer.error }.first ?? RecorderError.writeFailed
                 completion(.failure(error))
             } else {
                 completion(.success(written))

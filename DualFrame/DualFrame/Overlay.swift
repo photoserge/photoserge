@@ -160,8 +160,10 @@ enum Overlay {
         let root = CALayer()
         root.frame = CGRect(origin: .zero, size: renderSize)
 
-        // Text is drawn at up to 1080p sharpness and scaled up for 4K, which keeps memory low.
-        let rasterScale = min(1, 1080 / min(renderSize.width, renderSize.height))
+        // Text is drawn at 720p sharpness and scaled up, which keeps memory low on long takes.
+        let rasterScale = min(1, 720 / min(renderSize.width, renderSize.height))
+        // One image per word (Pop style) only while that stays small in memory.
+        let highlightWords = style.highlightsSpokenWord && chunks.map(\.words.count).reduce(0, +) <= 600
 
         func add(_ image: UIImage, centerFromTop: CGPoint, start: Double, end: Double, pop: Bool) {
             let layer = CALayer()
@@ -200,7 +202,7 @@ enum Overlay {
         let captionWidth = (vertical ? width * 0.86 : width * 0.7) * rasterScale
         let captionCenter = CGPoint(x: width / 2, y: height * (vertical ? 0.7 : 0.86))
         for chunk in chunks {
-            if style.highlightsSpokenWord {
+            if highlightWords {
                 for index in chunk.words.indices {
                     let start = chunk.wordStarts[index]
                     let end = index + 1 < chunk.words.count ? chunk.wordStarts[index + 1] : chunk.end

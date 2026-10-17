@@ -83,27 +83,36 @@ enum Transcriber {
             request.requiresOnDeviceRecognition = true
         }
 
-        return try await withCheckedThrowingContinuation { continuation in
-            var finished = false
-            _ = recognizer.recognitionTask(with: request) { result, error in
-                // Keeps the recognizer alive until the task is done.
-                _ = recognizer
-                guard !finished else { return }
-                if let result, result.isFinal {
-                    finished = true
-                    let words = result.bestTranscription.segments.map {
-                        Word(text: $0.substring, start: $0.timestamp, end: $0.timestamp + $0.duration)
-                    }
-                    continuation.resume(returning: words)
-                } else if let error {
-                    finished = true
-                    // "No speech detected" is not a failure: the video just has no words.
-                    if (error as NSError).code == 1110 {
-                        continuation.resume(returning: [])
-                    } else {
-                        continuation.resume(throwing: error)
-                    }
-                }
+        let collector = RecognitionCollector()
+        let words = try await withCheckedThrowingContinuation { continuation in
+            collector.continuation = continuation
+            collector.task = recognizer.recognitionTask(with: request, delegate: collector)
+        }
+        // Keeps the recognizer and its task alive until the end.
+        withExtendedLifetime((collector, recognizer)) {}
+        return words
+    }
+
+    /// Long files can come back as several finished sentences, so collect them all until the task ends.
+    private final class RecognitionCollector: NSObject, SFSpeechRecognitionTaskDelegate {
+        var continuation: CheckedContinuation<[Word], Error>?
+        var task: SFSpeechRecognitionTask?
+        private var words: [Word] = []
+
+        func speechRecognitionTask(_ task: SFSpeechRecognitionTask, didFinishRecognition result: SFSpeechRecognitionResult) {
+            words += result.bestTranscription.segments.map {
+                Word(text: $0.substring, start: $0.timestamp, end: $0.timestamp + $0.duration)
+            }
+        }
+
+        func speechRecognitionTask(_ task: SFSpeechRecognitionTask, didFinishSuccessfully successfully: Bool) {
+            guard let continuation else { return }
+            self.continuation = nil
+            // "No speech detected" (code 1110) is not a failure: the video just has no words.
+            if successfully || !words.isEmpty || (task.error as NSError?)?.code == 1110 {
+                continuation.resume(returning: words.sorted { $0.start < $1.start })
+            } else {
+                continuation.resume(throwing: task.error ?? TranscriberError.unavailable)
             }
         }
     }
@@ -151,6 +160,7 @@ enum AudioTools {
         var count = 0
         while let buffer = output.copyNextSampleBuffer(), let block = CMSampleBufferGetDataBuffer(buffer) {
             let length = CMBlockBufferGetDataLength(block)
+            guard length >= MemoryLayout<Float>.size else { continue }
             var samples = [Float](repeating: 0, count: length / MemoryLayout<Float>.size)
             samples.withUnsafeMutableBytes { bytes in
                 _ = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: bytes.baseAddress!)
@@ -234,7 +244,10 @@ enum Cutter {
 
         var result: [ClosedRange<Double>] = []
         for range in speech.sorted(by: { $0.lowerBound < $1.lowerBound }) {
-            let padded = max(0, range.lowerBound - mode.padding)...min(duration, range.upperBound + mode.padding)
+            let lower = max(0, range.lowerBound - mode.padding)
+            let upper = min(duration, range.upperBound + mode.padding)
+            guard upper > lower else { continue }
+            let padded = lower...upper
             if let last = result.last, padded.lowerBound - last.upperBound <= mode.longestPause {
                 result[result.count - 1] = last.lowerBound...max(last.upperBound, padded.upperBound)
             } else {

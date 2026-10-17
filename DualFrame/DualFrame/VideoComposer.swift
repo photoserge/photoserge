@@ -82,7 +82,10 @@ enum VideoComposer {
             let videoLayer = CALayer()
             videoLayer.frame = frame
             parent.addSublayer(videoLayer)
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
             parent.addSublayer(Overlay.layer(chunks: chunks, hook: hook, style: style, renderSize: renderSize))
+            CATransaction.commit()
             videoComposition.animationTool = AVVideoCompositionCoreAnimationTool(postProcessingAsVideoLayer: videoLayer, in: parent)
         }
 
