@@ -12,6 +12,14 @@
 		D1A000000000000000000013 /* CameraController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000000000000000000003 /* CameraController.swift */; };
 		D1A000000000000000000014 /* CameraPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000000000000000000004 /* CameraPreview.swift */; };
 		D1A000000000000000000015 /* DualRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000000000000000000005 /* DualRecorder.swift */; };
+		D1A000000000000000000200 /* TakeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000000000000000000100 /* TakeStore.swift */; };
+		D1A000000000000000000201 /* Analysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000000000000000000101 /* Analysis.swift */; };
+		D1A000000000000000000202 /* HookWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000000000000000000102 /* HookWriter.swift */; };
+		D1A000000000000000000203 /* Overlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000000000000000000103 /* Overlay.swift */; };
+		D1A000000000000000000204 /* VideoComposer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000000000000000000104 /* VideoComposer.swift */; };
+		D1A000000000000000000205 /* EditSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000000000000000000105 /* EditSession.swift */; };
+		D1A000000000000000000206 /* EditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000000000000000000106 /* EditorView.swift */; };
+		D1A000000000000000000207 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000000000000000000107 /* LibraryView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -21,6 +29,14 @@
 		D1A000000000000000000004 /* CameraPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPreview.swift; sourceTree = "<group>"; };
 		D1A000000000000000000005 /* DualRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DualRecorder.swift; sourceTree = "<group>"; };
 		D1A000000000000000000020 /* DualFrame.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DualFrame.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D1A000000000000000000100 /* TakeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TakeStore.swift; sourceTree = "<group>"; };
+		D1A000000000000000000101 /* Analysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Analysis.swift; sourceTree = "<group>"; };
+		D1A000000000000000000102 /* HookWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HookWriter.swift; sourceTree = "<group>"; };
+		D1A000000000000000000103 /* Overlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Overlay.swift; sourceTree = "<group>"; };
+		D1A000000000000000000104 /* VideoComposer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoComposer.swift; sourceTree = "<group>"; };
+		D1A000000000000000000105 /* EditSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditSession.swift; sourceTree = "<group>"; };
+		D1A000000000000000000106 /* EditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorView.swift; sourceTree = "<group>"; };
+		D1A000000000000000000107 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -50,6 +66,14 @@
 				D1A000000000000000000003 /* CameraController.swift */,
 				D1A000000000000000000004 /* CameraPreview.swift */,
 				D1A000000000000000000005 /* DualRecorder.swift */,
+				D1A000000000000000000100 /* TakeStore.swift */,
+				D1A000000000000000000101 /* Analysis.swift */,
+				D1A000000000000000000102 /* HookWriter.swift */,
+				D1A000000000000000000103 /* Overlay.swift */,
+				D1A000000000000000000104 /* VideoComposer.swift */,
+				D1A000000000000000000105 /* EditSession.swift */,
+				D1A000000000000000000106 /* EditorView.swift */,
+				D1A000000000000000000107 /* LibraryView.swift */,
 			);
 			path = DualFrame;
 			sourceTree = "<group>";
@@ -89,11 +113,11 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
-				LastSwiftUpdateCheck = 1500;
-				LastUpgradeCheck = 1500;
+				LastSwiftUpdateCheck = 2600;
+				LastUpgradeCheck = 2600;
 				TargetAttributes = {
 					D1A000000000000000000050 = {
-						CreatedOnToolsVersion = 15.0;
+						CreatedOnToolsVersion = 26.0;
 					};
 				};
 			};
@@ -135,6 +159,14 @@
 				D1A000000000000000000013 /* CameraController.swift in Sources */,
 				D1A000000000000000000014 /* CameraPreview.swift in Sources */,
 				D1A000000000000000000015 /* DualRecorder.swift in Sources */,
+				D1A000000000000000000200 /* TakeStore.swift in Sources */,
+				D1A000000000000000000201 /* Analysis.swift in Sources */,
+				D1A000000000000000000202 /* HookWriter.swift in Sources */,
+				D1A000000000000000000203 /* Overlay.swift in Sources */,
+				D1A000000000000000000204 /* VideoComposer.swift in Sources */,
+				D1A000000000000000000205 /* EditSession.swift in Sources */,
+				D1A000000000000000000206 /* EditorView.swift in Sources */,
+				D1A000000000000000000207 /* LibraryView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -157,7 +189,7 @@
 					"DEBUG=1",
 					"$(inherited)",
 				);
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
@@ -177,7 +209,7 @@
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -195,6 +227,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = DualFrame;
 				INFOPLIST_KEY_NSCameraUsageDescription = "DualFrame uses the camera to record your YouTube and Instagram videos.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "DualFrame records sound with your videos.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "DualFrame turns what you say into subtitles and cuts out your pauses. It runs on your iPhone.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "DualFrame saves your two videos to your Photos.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -223,6 +256,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = DualFrame;
 				INFOPLIST_KEY_NSCameraUsageDescription = "DualFrame uses the camera to record your YouTube and Instagram videos.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "DualFrame records sound with your videos.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "DualFrame turns what you say into subtitles and cuts out your pauses. It runs on your iPhone.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "DualFrame saves your two videos to your Photos.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

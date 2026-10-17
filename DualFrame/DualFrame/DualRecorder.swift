@@ -1,22 +1,40 @@
 import AVFoundation
 import CoreImage
 
+/// How sharp each of the two files is. "HD" means 1080p.
+enum RecordingQuality: String, CaseIterable, Identifiable {
+    /// Both files 4K. The second one is enlarged from a smaller crop.
+    case max
+    /// The full-quality file in 4K, the other in 1080p (no enlarging, smaller files, cooler phone).
+    case smart
+    /// Both files 1080p.
+    case light
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .max: "4K + 4K"
+        case .smart: "4K + HD"
+        case .light: "HD + HD"
+        }
+    }
+
+    var longSideIs4K: Bool { self != .light }
+    var shortSideIs4K: Bool { self == .max }
+}
+
 /// Takes every camera frame and writes two crops of it into two movie files at the same time:
 /// one horizontal 16:9 file (YouTube) and one vertical 9:16 file (Instagram).
 ///
 /// The sensor delivers frames in its native landscape orientation. We cut:
-/// - a 16:9 band across the sensor's long side (encoded at 3840x2160), and
-/// - a 9:16 band across the sensor's short side (encoded at 2160x3840).
-/// How the phone is held decides which band is "YouTube" and which is "Instagram";
+/// - a 16:9 band across the sensor's long side (full quality), and
+/// - a 9:16 band across the sensor's short side (smaller, so enlarged when recorded in 4K).
+/// How the phone is held decides which band is horizontal and which is vertical;
 /// the rotation is stored as file metadata, so no pixels are rotated.
 ///
 /// Not thread safe: call everything from the same serial queue.
 final class DualRecorder {
-    enum Platform: String {
-        case youtube = "YouTube"
-        case instagram = "Instagram"
-    }
-
     enum RecorderError: LocalizedError {
         case setupFailed
         case noFrames
@@ -32,7 +50,6 @@ final class DualRecorder {
     }
 
     private final class Track {
-        let platform: Platform
         let url: URL
         let crop: CGRect
         let size: CGSize
@@ -41,9 +58,8 @@ final class DualRecorder {
         let audioInput: AVAssetWriterInput?
         let adaptor: AVAssetWriterInputPixelBufferAdaptor
 
-        init(platform: Platform, url: URL, crop: CGRect, size: CGSize,
+        init(url: URL, crop: CGRect, size: CGSize,
              transform: CGAffineTransform, audioSettings: [String: Any]?) throws {
-            self.platform = platform
             self.url = url
             self.crop = crop
             self.size = size
@@ -60,7 +76,7 @@ final class DualRecorder {
                     AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
                 ],
                 AVVideoCompressionPropertiesKey: [
-                    AVVideoAverageBitRateKey: 30_000_000,
+                    AVVideoAverageBitRateKey: size.width * size.height >= 3840 * 2160 ? 30_000_000 : 12_000_000,
                     AVVideoExpectedSourceFrameRateKey: 30,
                     AVVideoMaxKeyFrameIntervalDurationKey: 1,
                 ],
@@ -104,7 +120,9 @@ final class DualRecorder {
     /// - Parameters:
     ///   - sourceSize: camera frame size in the sensor's native landscape orientation.
     ///   - captureAngle: degrees to rotate the sensor image upright (90 = phone vertical).
-    init(sourceSize: CGSize, captureAngle: CGFloat, audioSettings: [String: Any]?, context: CIContext) throws {
+    ///   - folder: where `horizontal.mov` and `vertical.mov` are written.
+    init(sourceSize: CGSize, captureAngle: CGFloat, quality: RecordingQuality, folder: URL,
+         audioSettings: [String: Any]?, context: CIContext) throws {
         self.context = context
 
         let longSideCrop = Self.centeredRect(width: sourceSize.width, height: sourceSize.width * 9 / 16, in: sourceSize)
@@ -112,21 +130,13 @@ final class DualRecorder {
         let phoneIsVertical = Int(captureAngle.rounded()) % 180 != 0
         let transform = CGAffineTransform(rotationAngle: captureAngle * .pi / 180)
 
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyyMMdd-HHmmss"
-        let stamp = formatter.string(from: Date())
-        func url(_ platform: Platform) -> URL {
-            FileManager.default.temporaryDirectory
-                .appendingPathComponent("DualFrame-\(stamp)-\(platform.rawValue).mov")
-        }
-
-        let longPlatform: Platform = phoneIsVertical ? .instagram : .youtube
-        let shortPlatform: Platform = phoneIsVertical ? .youtube : .instagram
+        let longURL = folder.appendingPathComponent(phoneIsVertical ? "vertical.mov" : "horizontal.mov")
+        let shortURL = folder.appendingPathComponent(phoneIsVertical ? "horizontal.mov" : "vertical.mov")
+        let longSize = quality.longSideIs4K ? CGSize(width: 3840, height: 2160) : CGSize(width: 1920, height: 1080)
+        let shortSize = quality.shortSideIs4K ? CGSize(width: 2160, height: 3840) : CGSize(width: 1080, height: 1920)
         tracks = [
-            try Track(platform: longPlatform, url: url(longPlatform), crop: longSideCrop,
-                      size: CGSize(width: 3840, height: 2160), transform: transform, audioSettings: audioSettings),
-            try Track(platform: shortPlatform, url: url(shortPlatform), crop: shortSideCrop,
-                      size: CGSize(width: 2160, height: 3840), transform: transform, audioSettings: audioSettings),
+            try Track(url: longURL, crop: longSideCrop, size: longSize, transform: transform, audioSettings: audioSettings),
+            try Track(url: shortURL, crop: shortSideCrop, size: shortSize, transform: transform, audioSettings: audioSettings),
         ]
     }
 

@@ -3,6 +3,7 @@ import SwiftUI
 struct ContentView: View {
     @StateObject private var camera = CameraController()
     @Environment(\.scenePhase) private var scenePhase
+    @State private var showLibrary = false
 
     /// Keeps text upright when the phone is turned sideways (the screen itself stays in portrait).
     private var textRotation: Angle { .degrees(90 - camera.guideAngle) }
@@ -15,30 +16,29 @@ struct ContentView: View {
                 .ignoresSafeArea()
 
             VStack {
-                statusPill
-                    .rotationEffect(textRotation)
-                    .animation(.easeInOut(duration: 0.25), value: camera.guideAngle)
-                    .padding(.top, 8)
+                topBar
                 Spacer()
-                if let banner = camera.banner {
-                    Text(banner)
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(.green.opacity(0.9), in: Capsule())
-                        .foregroundStyle(.white)
-                        .rotationEffect(textRotation)
-                        .padding(.bottom, 12)
-                }
-                recordButton
-                    .padding(.bottom, 24)
+                bottomBar
             }
+            .padding(.horizontal, 20)
         }
         .statusBarHidden()
         .onAppear { camera.start() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { camera.stopRecording() }
-            if phase == .active { camera.start() }
+            if phase == .active && camera.finishedTake == nil && !showLibrary { camera.start() }
+        }
+        .fullScreenCover(item: $camera.finishedTake, onDismiss: camera.start) { take in
+            EditorView(take: take)
+        }
+        .sheet(isPresented: $showLibrary, onDismiss: camera.start) {
+            LibraryView()
+        }
+        .onChange(of: camera.finishedTake) { _, take in
+            if take != nil { camera.stop() }
+        }
+        .onChange(of: showLibrary) { _, shown in
+            if shown { camera.stop() }
         }
         .alert("DualFrame", isPresented: Binding(
             get: { camera.alertMessage != nil },
@@ -50,6 +50,63 @@ struct ContentView: View {
         }
     }
 
+    private var topBar: some View {
+        HStack {
+            Menu {
+                Picker("Quality", selection: $camera.quality) {
+                    ForEach(RecordingQuality.allCases) { quality in
+                        Text(quality.title).tag(quality)
+                    }
+                }
+            } label: {
+                Text(camera.quality.title)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(.black.opacity(0.55), in: Capsule())
+            }
+            .disabled(camera.isRecording)
+
+            Spacer()
+            statusPill
+                .rotationEffect(textRotation)
+                .animation(.easeInOut(duration: 0.25), value: camera.guideAngle)
+            Spacer()
+
+            Button(action: camera.switchCamera) {
+                Image(systemName: "arrow.triangle.2.circlepath.camera")
+                    .font(.title3)
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(.black.opacity(0.55), in: Circle())
+            }
+            .disabled(camera.isRecording || camera.isFinishing)
+            .accessibilityLabel(camera.position == .front ? "Use back camera" : "Use selfie camera")
+        }
+        .padding(.top, 8)
+    }
+
+    private var bottomBar: some View {
+        HStack {
+            Button { showLibrary = true } label: {
+                Image(systemName: "square.stack")
+                    .font(.title2)
+                    .foregroundStyle(.white)
+                    .frame(width: 54, height: 54)
+                    .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 12))
+            }
+            .disabled(camera.isRecording || camera.isFinishing)
+            .accessibilityLabel("Your takes")
+
+            Spacer()
+            recordButton
+            Spacer()
+            Color.clear.frame(width: 54, height: 54)
+        }
+        .padding(.bottom, 24)
+    }
+
     @ViewBuilder
     private var statusPill: some View {
         Group {
@@ -58,13 +115,13 @@ struct ContentView: View {
                     Circle().fill(.red).frame(width: 10, height: 10)
                     Text(timeString(camera.elapsed)).monospacedDigit()
                 }
-            } else if camera.isSaving {
+            } else if camera.isFinishing {
                 HStack(spacing: 8) {
                     ProgressView().tint(.white)
-                    Text("Saving both videos…")
+                    Text("Finishing…")
                 }
             } else {
-                Text("YouTube + Instagram, one take")
+                Text(camera.position == .front ? "Walk & talk" : "Back camera")
             }
         }
         .font(.headline)
@@ -86,8 +143,8 @@ struct ContentView: View {
                     .animation(.easeInOut(duration: 0.2), value: camera.isRecording)
             }
         }
-        .disabled(!camera.isRunning || camera.isSaving)
-        .opacity(camera.isRunning && !camera.isSaving ? 1 : 0.4)
+        .disabled(!camera.isRunning || camera.isFinishing)
+        .opacity(camera.isRunning && !camera.isFinishing ? 1 : 0.4)
         .accessibilityLabel(camera.isRecording ? "Stop recording" : "Start recording")
     }
 

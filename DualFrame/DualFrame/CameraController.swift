@@ -1,13 +1,12 @@
 import AVFoundation
 import CoreImage
-import Photos
 import UIKit
 
-/// Runs the back camera and records one sensor feed into a YouTube file and an Instagram file at once.
+/// Runs the camera and records one sensor feed into a horizontal and a vertical file at once.
 final class CameraController: NSObject, ObservableObject {
     @Published private(set) var isRunning = false
     @Published private(set) var isRecording = false
-    @Published private(set) var isSaving = false
+    @Published private(set) var isFinishing = false
     @Published private(set) var elapsed: TimeInterval = 0
     /// Degrees to rotate the sensor image upright: 90 = phone vertical, 0 or 180 = phone horizontal.
     @Published private(set) var captureAngle: CGFloat = 90
@@ -15,7 +14,12 @@ final class CameraController: NSObject, ObservableObject {
     @Published private(set) var lockedAngle: CGFloat?
     /// Camera frame size in the sensor's native landscape orientation.
     @Published private(set) var sourceSize = CGSize(width: 4032, height: 3024)
-    @Published var banner: String?
+    @Published private(set) var position: AVCaptureDevice.Position = .front
+    @Published var quality: RecordingQuality {
+        didSet { UserDefaults.standard.set(quality.rawValue, forKey: "quality") }
+    }
+    /// Set when a recording is finished and ready to edit.
+    @Published var finishedTake: Take?
     @Published var alertMessage: String?
 
     var guideAngle: CGFloat { lockedAngle ?? captureAngle }
@@ -27,19 +31,21 @@ final class CameraController: NSObject, ObservableObject {
     private let videoOutput = AVCaptureVideoDataOutput()
     private let audioOutput = AVCaptureAudioDataOutput()
     private let ciContext = CIContext(options: [.cacheIntermediates: false])
+    private var videoInput: AVCaptureDeviceInput?
     private var isConfigured = false
     private var hasAudio = false
     private var rotationCoordinator: AVCaptureDevice.RotationCoordinator?
     private var angleObservation: NSKeyValueObservation?
     private var timer: Timer?
     private var recordingStart = Date()
+    private var recordingFolder: URL?
 
     // Only touched on dataQueue.
     private var recorder: DualRecorder?
 
     override init() {
+        quality = RecordingQuality(rawValue: UserDefaults.standard.string(forKey: "quality") ?? "") ?? .smart
         super.init()
-        removeLeftoverFiles()
         NotificationCenter.default.addObserver(self, selector: #selector(sessionStopped),
                                                name: AVCaptureSession.wasInterruptedNotification, object: session)
         NotificationCenter.default.addObserver(self, selector: #selector(sessionStopped),
@@ -56,8 +62,12 @@ final class CameraController: NSObject, ObservableObject {
                 show("Camera access is off. Turn it on in Settings > DualFrame.")
                 return
             }
+            let position = await MainActor.run { self.position }
             sessionQueue.async { [self] in
-                if !isConfigured { configure(withAudio: audioAllowed) }
+                if !isConfigured {
+                    configureAudio(enabled: audioAllowed)
+                    isConfigured = configureCamera(position: position)
+                }
                 if isConfigured && !session.isRunning { session.startRunning() }
                 let running = session.isRunning
                 DispatchQueue.main.async { self.isRunning = running }
@@ -65,11 +75,47 @@ final class CameraController: NSObject, ObservableObject {
         }
     }
 
-    private func configure(withAudio: Bool) {
-        guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
+    /// Turns the camera off while editing, so the phone stays cool.
+    func stop() {
+        guard !isRecording else { return }
+        sessionQueue.async { [self] in
+            if session.isRunning { session.stopRunning() }
+            DispatchQueue.main.async { self.isRunning = false }
+        }
+    }
+
+    /// Switches between the selfie camera (walk and talk) and the back camera.
+    func switchCamera() {
+        guard isConfigured, !isRecording, !isFinishing else { return }
+        let newPosition: AVCaptureDevice.Position = position == .front ? .back : .front
+        sessionQueue.async { [self] in
+            if configureCamera(position: newPosition) {
+                DispatchQueue.main.async { self.position = newPosition }
+            }
+        }
+    }
+
+    private func configureAudio(enabled: Bool) {
+        guard enabled,
+              let mic = AVCaptureDevice.default(for: .audio),
+              let micInput = try? AVCaptureDeviceInput(device: mic) else { return }
+        session.beginConfiguration()
+        defer { session.commitConfiguration() }
+        guard session.canAddInput(micInput), session.canAddOutput(audioOutput) else { return }
+        session.addInput(micInput)
+        audioOutput.setSampleBufferDelegate(self, queue: dataQueue)
+        session.addOutput(audioOutput)
+        hasAudio = true
+    }
+
+    /// Returns false if this camera can't record 4K wide video.
+    private func configureCamera(position: AVCaptureDevice.Position) -> Bool {
+        guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position),
               let format = Self.bestFormat(for: device) else {
-            show("This iPhone can't record 4K video.")
-            return
+            show(position == .front
+                 ? "The selfie camera on this iPhone can't record 4K video."
+                 : "This iPhone can't record 4K video.")
+            return false
         }
 
         session.beginConfiguration()
@@ -77,25 +123,22 @@ final class CameraController: NSObject, ObservableObject {
 
         do {
             let input = try AVCaptureDeviceInput(device: device)
-            guard session.canAddInput(input) else { throw DualRecorder.RecorderError.setupFailed }
-            session.addInput(input)
-
-            if withAudio,
-               let mic = AVCaptureDevice.default(for: .audio),
-               let micInput = try? AVCaptureDeviceInput(device: mic),
-               session.canAddInput(micInput), session.canAddOutput(audioOutput) {
-                session.addInput(micInput)
-                audioOutput.setSampleBufferDelegate(self, queue: dataQueue)
-                session.addOutput(audioOutput)
-                hasAudio = true
+            if let videoInput { session.removeInput(videoInput) }
+            guard session.canAddInput(input) else {
+                if let videoInput { session.addInput(videoInput) }
+                throw DualRecorder.RecorderError.setupFailed
             }
+            session.addInput(input)
+            videoInput = input
 
+            if !session.outputs.contains(videoOutput) {
+                videoOutput.alwaysDiscardsLateVideoFrames = true
+                videoOutput.setSampleBufferDelegate(self, queue: dataQueue)
+                guard session.canAddOutput(videoOutput) else { throw DualRecorder.RecorderError.setupFailed }
+                session.addOutput(videoOutput)
+            }
             let pixelFormat = CMFormatDescriptionGetMediaSubType(format.formatDescription)
             videoOutput.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: NSNumber(value: pixelFormat)]
-            videoOutput.alwaysDiscardsLateVideoFrames = true
-            videoOutput.setSampleBufferDelegate(self, queue: dataQueue)
-            guard session.canAddOutput(videoOutput) else { throw DualRecorder.RecorderError.setupFailed }
-            session.addOutput(videoOutput)
 
             try device.lockForConfiguration()
             device.activeFormat = format
@@ -103,12 +146,19 @@ final class CameraController: NSObject, ObservableObject {
             device.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 30)
             device.unlockForConfiguration()
 
-            if let connection = videoOutput.connection(with: .video), connection.isVideoStabilizationSupported {
-                connection.preferredVideoStabilizationMode = .standard
+            if let connection = videoOutput.connection(with: .video) {
+                if connection.isVideoStabilizationSupported {
+                    connection.preferredVideoStabilizationMode = .standard
+                }
+                // Saved videos show the real world (text reads correctly). Only the preview is mirrored.
+                if connection.isVideoMirroringSupported {
+                    connection.automaticallyAdjustsVideoMirroring = false
+                    connection.isVideoMirrored = false
+                }
             }
         } catch {
             show("Could not start the camera: \(error.localizedDescription)")
-            return
+            return false
         }
 
         let dimensions = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
@@ -120,8 +170,8 @@ final class CameraController: NSObject, ObservableObject {
             DispatchQueue.main.async { self?.captureAngle = angle }
         }
         rotationCoordinator = coordinator
-        isConfigured = true
         DispatchQueue.main.async { self.sourceSize = size }
+        return true
     }
 
     /// Picks the format with the most sensor height that still records at least 4K wide at 30 fps.
@@ -133,7 +183,7 @@ final class CameraController: NSObject, ObservableObject {
             guard subtype == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
                     || subtype == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange else { return false }
             let d = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
-            guard d.width >= 3840, Int(d.width) * Int(d.height) <= maxPixels else { return false }
+            guard d.width >= 3840, d.width > d.height, Int(d.width) * Int(d.height) <= maxPixels else { return false }
             return format.videoSupportedFrameRateRanges.contains { $0.maxFrameRate >= 30 && $0.minFrameRate <= 30 }
         }
         func score(_ format: AVCaptureDevice.Format) -> Int {
@@ -151,15 +201,18 @@ final class CameraController: NSObject, ObservableObject {
     }
 
     func startRecording() {
-        guard isRunning, !isRecording, !isSaving else { return }
+        guard isRunning, !isRecording, !isFinishing else { return }
         let angle = captureAngle
         let size = sourceSize
+        let quality = quality
+        let folder = TakeStore.newTakeFolder()
         let audioSettings = hasAudio ? audioOutput.recommendedAudioSettingsForAssetWriter(writingTo: .mov) as? [String: Any] : nil
 
         isRecording = true
         lockedAngle = angle
         elapsed = 0
         recordingStart = Date()
+        recordingFolder = folder
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             guard let self else { return }
             self.elapsed = Date().timeIntervalSince(self.recordingStart)
@@ -168,11 +221,12 @@ final class CameraController: NSObject, ObservableObject {
 
         dataQueue.async { [self] in
             do {
-                recorder = try DualRecorder(sourceSize: size, captureAngle: angle,
+                recorder = try DualRecorder(sourceSize: size, captureAngle: angle, quality: quality, folder: folder,
                                             audioSettings: audioSettings, context: ciContext)
             } catch {
                 DispatchQueue.main.async {
                     self.resetRecordingState()
+                    try? FileManager.default.removeItem(at: folder)
                     self.alertMessage = error.localizedDescription
                 }
             }
@@ -180,22 +234,23 @@ final class CameraController: NSObject, ObservableObject {
     }
 
     func stopRecording() {
-        guard isRecording else { return }
+        guard isRecording, let folder = recordingFolder else { return }
         resetRecordingState()
-        isSaving = true
+        isFinishing = true
 
         dataQueue.async { [self] in
             guard let finished = recorder else {
-                DispatchQueue.main.async { self.isSaving = false }
+                DispatchQueue.main.async { self.isFinishing = false }
                 return
             }
             recorder = nil
             finished.finish { result in
+                self.isFinishing = false
                 switch result {
-                case .success(let urls):
-                    self.saveToPhotos(urls)
+                case .success:
+                    self.finishedTake = Take(folder: folder, date: Date())
                 case .failure(let error):
-                    self.isSaving = false
+                    try? FileManager.default.removeItem(at: folder)
                     self.alertMessage = error.localizedDescription
                 }
             }
@@ -214,52 +269,8 @@ final class CameraController: NSObject, ObservableObject {
         DispatchQueue.main.async { self.stopRecording() }
     }
 
-    private func saveToPhotos(_ urls: [URL]) {
-        PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
-            guard status == .authorized || status == .limited else {
-                self.finishSaving(error: "Photos access is off. Turn it on in Settings > DualFrame so videos can be saved.")
-                return
-            }
-            PHPhotoLibrary.shared().performChanges({
-                for url in urls {
-                    let options = PHAssetResourceCreationOptions()
-                    options.shouldMoveFile = true
-                    PHAssetCreationRequest.forAsset().addResource(with: .video, fileURL: url, options: options)
-                }
-            }) { success, error in
-                if success {
-                    self.finishSaving(banner: urls.count == 2
-                                      ? "Saved to Photos: YouTube + Instagram"
-                                      : "Saved to Photos (only one version could be saved)")
-                } else {
-                    self.finishSaving(error: "Could not save to Photos: \(error?.localizedDescription ?? "unknown error")")
-                }
-            }
-        }
-    }
-
-    private func finishSaving(banner: String? = nil, error: String? = nil) {
-        DispatchQueue.main.async {
-            self.isSaving = false
-            self.alertMessage = error
-            guard let banner else { return }
-            self.banner = banner
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                if self.banner == banner { self.banner = nil }
-            }
-        }
-    }
-
     private func show(_ message: String) {
         DispatchQueue.main.async { self.alertMessage = message }
-    }
-
-    private func removeLeftoverFiles() {
-        let folder = FileManager.default.temporaryDirectory
-        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        for file in files where file.lastPathComponent.hasPrefix("DualFrame-") {
-            try? FileManager.default.removeItem(at: file)
-        }
     }
 }
 
