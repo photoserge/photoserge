@@ -1,2 +1,4 @@
 # Video renders are large; originals are kept in the Higgsfield account
 *.mp4
+# Licensed sound effects (Epidemic Sound) are not redistributed
+sfx/

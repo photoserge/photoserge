@@ -1,6 +1,6 @@
-# THREE-PEAT — Birthday Film (3rd Quarter)
+# THREEPEAT — Birthday Film (3rd Quarter)
 
-**Runtime:** about 90 seconds · **Format:** 16:9, 720p · **Tone:** epic, then deadpan, then triumphant
+**Runtime:** about 100 seconds (v2) · **Format:** 16:9, 720p · **Tone:** epic, then deadpan, then triumphant
 
 **The joke in one line:** The Vikings give everything to win. The Top Guns barely care, until they get the green light. Then it isn't even close.
 
@@ -17,6 +17,7 @@ Wide, locked-off view of a furious ocean at night. Waves the size of buildings. 
 
 **SHOT 3 — THE FLOTILLA (5 seconds)**
 Drone shot sweeping over three Viking longships fighting through the swell, square sails torn and soaked, oars digging into the water.
+On-screen text, typed like a computer terminal: `target: EU-Vikings ... resolute attempt in progress.`
 
 **SHOT 4 — THE ROWERS (5 seconds)**
 Low, close shot along the benches: soaked Viking oarsmen pulling with everything they have. Grunting. Breath in the cold air. Water crashing over the side.
@@ -45,25 +46,29 @@ Close two-shot, 3/4 angle on their faces as they stare at the horizon. Bored. Bu
 > **PILOT 2 (shrugs):** "I don't know, man... we'll see. Could be worse, I guess. We could be third."
 
 **SHOT 8 — THE RUNNER (5 seconds)**
-Back to the wide view from behind. Two seconds of silence. Then a deck crewman in a yellow jersey sprints in past the camera and skids to a stop a few meters from them, out of breath.
+Back to the wide view from behind. Silence, then loud running boots on the steel deck, coming from behind the camera. Both pilots turn around.
 
 **SHOT 9 — THE NEWS (10 seconds)**
 Close-up on the crewman, panting, hands on his knees, then straightening up:
 
-> **CREWMAN:** "Top Guns! *(gasps)* TOP GUNS! You're cleared for takeoff! The Captain... *(catches breath)* the Captain said: **'TO HELL WITH THE STORM. LET THEM FLY!'**"
+> **CREWMAN (fast, impatient):** "Top Guns! You're cleared for takeoff! The Captain said: the **HELL** with the **STORM**, let them fly!"
 
 **SHOT 10 — THE SMILE (5 seconds)**
-Back to the 3/4 close-up of the two pilots. Silence. Then the iconic 80s jet-anthem music starts, quietly, building. A slow, cocky smile spreads across both faces. They slide on their aviator sunglasses.
+Back to the 3/4 close-up of the two pilots. Silence. Then the iconic 80s jet-anthem music starts, quietly, building. Adrenaline rising, big eager grins. 
+
+> **PILOT 1:** "Let's do this!"
+
+They bump fists.
 
 ---
 
 ## ACT 3 — THE THREE-PEAT (speed, power, payoff)
 
 **SHOT 11 — TAKEOFF (5 seconds)**
-Music LOUD. Two fighter jets launch off the carrier catapult in a blast of steam and afterburner fire, one after the other.
+Music LOUD. Tracking shot: the jet races down the carrier deck at full speed in a blast of steam and afterburner fire, then lifts off the bow.
 
 **SHOT 12 — THE ATTACK (5 seconds)**
-The jets scream in low over the stormy sea, right over the Viking flotilla, cannons firing. Water explodes around the longships.
+The jets scream in low over the Viking flotilla, cannons firing. Then: cockpit view diving on the ships; low view from the water as the jets pass overhead shredding a mast; a longship blown to pieces.
 
 **SHOT 13 — GOING DOWN (5 seconds)**
 A Viking longship, mast snapped, tips and slides under the waves. The dragon head disappears last.
@@ -79,13 +84,12 @@ He looks up. The two jets roar low over his head and over the palm trees. He rai
 **SHOT 16 — THREE-PEAT (5 seconds)**
 The two jets fly off toward the giant setting sun over the ocean. A golden championship trophy shines in the sky next to the sun. Big gold title slams in:
 
-## **THREE-PEAT**
+## **THREEPEAT**
 
 *Music hits its final note. Cut to black.*
 
 ---
 
 ### Production notes
-- **Spelling:** the original said "TREEPEAT". I changed it to **THREE-PEAT**. If "TREEPEAT" was an inside joke, change it back in the edit.
 - **Music:** the generated clips have no score. Add the music in the edit (epic drums for Act 1, silence for Act 2, 80s jet anthem from Shot 10). The real *Top Gun* song is copyrighted: fine for a private party, but YouTube/Instagram will mute or claim it if posted publicly. Use a sound-alike from a royalty-free library for public posting.
 - **Dialogue shots (5, 7, 9, 14):** generated with Kling 3.0 with native sound for lip-sync. All other shots: Kling 4.0 Flash, 720p, silent (cheapest).
